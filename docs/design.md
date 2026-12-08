@@ -203,7 +203,7 @@ Codes: `no_stool`, `loose_stool`, `blood`. The client may translate by code.
 
 ## 10. Decisions made in this design (not in the requirements)
 
-Please confirm or change:
+Confirmed by the product owner on 2026-12-08. Further decisions made while writing tasks are listed in [tasks/README.md](tasks/README.md).
 
 - Future date-times are rejected.
 - Notes are limited to 500 characters.

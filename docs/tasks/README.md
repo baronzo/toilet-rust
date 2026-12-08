@@ -23,9 +23,9 @@ Source: [design.md](../design.md) v0.2. Where this folder and `requirements.md` 
   - `cargo test`
 - The status in the index above is updated.
 
-## Pending confirmation
+## Confirmed decisions
 
-The product owner has not yet confirmed these. Raise any change before building the affected task.
+Confirmed by the product owner on 2026-12-08. Any change needs the product owner's approval.
 
 From design.md section 10:
 
