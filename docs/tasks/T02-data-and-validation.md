@@ -24,11 +24,11 @@ Entries can be validated and stored.
 
 ## Acceptance criteria
 
-- [ ] A fresh database is created by the migration; a second start keeps the data.
-- [ ] Bristol 1 and 7 are accepted; 0 and 8 are rejected.
-- [ ] Bristol on a urine entry is rejected.
-- [ ] `normal` plus any other symptom is rejected.
-- [ ] A 500-character Thai note is accepted; 501 is rejected.
-- [ ] `occurred_at` equal to now is accepted; later than now is rejected.
-- [ ] The database rejects an invalid `kind` or `bristol` even without domain validation.
-- [ ] Repository round trip preserves every field (in-memory SQLite).
+- [x] A fresh database is created by the migration; a second start keeps the data.
+- [x] Bristol 1 and 7 are accepted; 0 and 8 are rejected.
+- [x] Bristol on a urine entry is rejected.
+- [x] `normal` plus any other symptom is rejected.
+- [x] A 500-character Thai note is accepted; 501 is rejected.
+- [x] `occurred_at` equal to now is accepted; later than now is rejected.
+- [x] The database rejects an invalid `kind` or `bristol` even without domain validation.
+- [x] Repository round trip preserves every field (in-memory SQLite).

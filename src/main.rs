@@ -49,6 +49,17 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    let _repository = match repository::Repository::open(&config.database_path) {
+        Ok(repository) => repository,
+        Err(error) => {
+            eprintln!(
+                "error: cannot prepare database at '{}': {error}",
+                config.database_path.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+
     let listener = match tokio::net::TcpListener::bind(&config.bind_addr).await {
         Ok(listener) => listener,
         Err(error) => {
