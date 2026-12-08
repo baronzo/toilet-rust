@@ -27,8 +27,8 @@ A running Axum server with configuration and a consistent error format.
 
 ## Acceptance criteria
 
-- [ ] `cargo run` starts the server on the default address.
-- [ ] `BIND_ADDR` and `DATABASE_PATH` override the defaults.
-- [ ] Each error variant produces the status and code in the table.
-- [ ] An internal error response contains no internal details.
-- [ ] A start-up failure (port in use, database path not writable) exits with a clear message (checked manually).
+- [x] `cargo run` starts the server on the default address.
+- [x] `BIND_ADDR` and `DATABASE_PATH` override the defaults.
+- [x] Each error variant produces the status and code in the table.
+- [x] An internal error response contains no internal details.
+- [x] A start-up failure (port in use, database path not writable) exits with a clear message (checked manually).
