@@ -49,7 +49,7 @@ async fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let _repository = match repository::Repository::open(&config.database_path) {
+    let repository = match repository::Repository::open(&config.database_path) {
         Ok(repository) => repository,
         Err(error) => {
             eprintln!(
@@ -74,7 +74,7 @@ async fn main() -> ExitCode {
         config.database_path.display()
     );
 
-    if let Err(error) = axum::serve(listener, api::router()).await {
+    if let Err(error) = axum::serve(listener, api::router(api::AppState::new(repository))).await {
         eprintln!("error: server stopped: {error}");
         return ExitCode::FAILURE;
     }

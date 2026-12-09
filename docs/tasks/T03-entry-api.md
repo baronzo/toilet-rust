@@ -28,12 +28,12 @@ Create, list, read, update, and delete entries over `/api/v1`.
 
 ## Acceptance criteria
 
-- [ ] `{"kind":"stool"}` creates an entry with the current time.
-- [ ] Input in another offset (for example `Z`) is returned converted to +07:00.
-- [ ] An entry at 00:00 +07:00 on the 1st is listed in that month; one at 23:59:59 on the last day of the previous month is not.
-- [ ] An empty month returns `{"entries":[]}`.
-- [ ] Unknown id returns 404 for GET, PUT, and DELETE.
-- [ ] Malformed JSON returns 400; wrong content type returns 415.
-- [ ] Missing `kind`, unknown symptom, or a broken validation rule returns 422.
-- [ ] `month=2026-13` or `month=abc` returns 400.
-- [ ] PUT without `occurred_at` returns 422.
+- [x] `{"kind":"stool"}` creates an entry with the current time.
+- [x] Input in another offset (for example `Z`) is returned converted to +07:00.
+- [x] An entry at 00:00 +07:00 on the 1st is listed in that month; one at 23:59:59 on the last day of the previous month is not.
+- [x] An empty month returns `{"entries":[]}`.
+- [x] Unknown id returns 404 for GET, PUT, and DELETE.
+- [x] Malformed JSON returns 400; wrong content type returns 415.
+- [x] Missing `kind`, unknown symptom, or a broken validation rule returns 422.
+- [x] `month=2026-13` or `month=abc` returns 400.
+- [x] PUT without `occurred_at` returns 422.

@@ -1,5 +1,3 @@
-#![allow(dead_code)] // used by the endpoint tasks (T03 onwards)
-
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

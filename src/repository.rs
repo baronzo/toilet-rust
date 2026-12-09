@@ -1,5 +1,3 @@
-#![allow(dead_code)] // used by the endpoint tasks (T03 onwards)
-
 //! All SQL lives here. Every query uses bound parameters.
 
 use std::path::Path;
@@ -29,6 +27,7 @@ impl Repository {
         Self::from_connection(Connection::open(path)?)
     }
 
+    #[cfg(test)]
     pub fn open_in_memory() -> Result<Self, AppError> {
         Self::from_connection(Connection::open_in_memory()?)
     }
@@ -88,6 +87,22 @@ impl Repository {
         let rows =
             statement.query_map(params![from.timestamp(), to.timestamp()], entry_from_row)?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Time of the newest stool entry in any month, or `None` if there is none.
+    pub fn latest_stool_at(&self) -> Result<Option<DateTime<Utc>>, AppError> {
+        let connection = self.lock()?;
+        let seconds: Option<i64> = connection.query_row(
+            "SELECT MAX(occurred_at) FROM entries WHERE kind = 'stool'",
+            [],
+            |row| row.get(0),
+        )?;
+        seconds
+            .map(|value| {
+                DateTime::from_timestamp(value, 0)
+                    .ok_or_else(|| AppError::Internal("bad timestamp".to_string()))
+            })
+            .transpose()
     }
 
     /// Replaces every writable field. Returns `None` if the id does not exist.
@@ -265,6 +280,23 @@ mod tests {
         let repository = Repository::open_in_memory().unwrap();
         assert_eq!(repository.update(99, &sample(at(1)), at(2)).unwrap(), None);
         assert!(!repository.delete(99).unwrap());
+    }
+
+    #[test]
+    fn latest_stool_ignores_urine_and_month() {
+        let repository = Repository::open_in_memory().unwrap();
+        assert_eq!(repository.latest_stool_at().unwrap(), None);
+        repository.insert(&sample(at(1)), at(5)).unwrap();
+        repository.insert(&sample(at(3)), at(5)).unwrap();
+        let urine = EntryData {
+            occurred_at: at(4),
+            kind: EntryKind::Urine,
+            bristol: None,
+            symptoms: vec![],
+            note: String::new(),
+        };
+        repository.insert(&urine, at(5)).unwrap();
+        assert_eq!(repository.latest_stool_at().unwrap(), Some(at(3)));
     }
 
     #[test]

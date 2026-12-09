@@ -8,11 +8,11 @@ Source: [design.md](../design.md) v0.2. Where this folder and `requirements.md` 
 |---|---|---|---|---|
 | T01 | [Project setup](T01-project-setup.md) | 1 | - | Done |
 | T02 | [Data layer and validation](T02-data-and-validation.md) | 1 | T01 | Done |
-| T03 | [Entry API](T03-entry-api.md) | 1 | T02 | Todo |
-| T04 | [Monthly totals](T04-summary-totals.md) | 1 | T02 | Todo |
-| T05 | [Daily counts](T05-daily-counts.md) | 2 | T04 | Todo |
-| T06 | [Comparison and time of day](T06-comparison-and-time-of-day.md) | 2 | T04 | Todo |
-| T07 | [Alerts API](T07-alerts-api.md) | 2 | T02, T03 | Todo |
+| T03 | [Entry API](T03-entry-api.md) | 1 | T02 | Done |
+| T04 | [Monthly totals](T04-summary-totals.md) | 1 | T02 | Done |
+| T05 | [Daily counts](T05-daily-counts.md) | 2 | T04 | Done |
+| T06 | [Comparison and time of day](T06-comparison-and-time-of-day.md) | 2 | T04 | Done |
+| T07 | [Alerts API](T07-alerts-api.md) | 2 | T02, T03 | Done |
 
 ## Definition of done (every task)
 

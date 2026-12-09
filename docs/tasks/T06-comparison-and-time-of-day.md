@@ -29,9 +29,9 @@ The summary response includes `previous_period` and `time_of_day`.
 
 ## Acceptance criteria
 
-- [ ] On 2026-12-08 the previous period is 2026-11-01 to 2026-11-08.
-- [ ] On 2027-03-31 the previous period ends on 2027-02-28.
-- [ ] January compares with December of the previous year.
-- [ ] A past month compares with the full previous month.
-- [ ] Boundaries 04:59, 05:00, 10:59, 11:00, 15:59, 16:00, 20:59, 21:00 fall in the correct ranges.
-- [ ] The four time-of-day counts add up to `total`.
+- [x] On 2026-12-08 the previous period is 2026-11-01 to 2026-11-08.
+- [x] On 2027-03-31 the previous period ends on 2027-02-28.
+- [x] January compares with December of the previous year.
+- [x] A past month compares with the full previous month.
+- [x] Boundaries 04:59, 05:00, 10:59, 11:00, 15:59, 16:00, 20:59, 21:00 fall in the correct ranges.
+- [x] The four time-of-day counts add up to `total`.

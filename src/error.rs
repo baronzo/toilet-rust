@@ -5,7 +5,6 @@ use serde_json::json;
 use thiserror::Error;
 
 /// Single error type for the API. Every variant maps to one HTTP status and one error code.
-#[allow(dead_code)] // variants are used by the endpoint tasks (T02 onwards)
 #[derive(Debug, Error)]
 pub enum AppError {
     #[error("{0}")]

@@ -27,9 +27,9 @@ Phase 2. Depends on: T02, T03. Design: sections 5 (Alerts), 6 (Alerts).
 
 ## Acceptance criteria
 
-- [ ] Latest stool 3 days ago: no `no_stool`; 4 days ago: `no_stool`.
-- [ ] Empty database: no alerts.
-- [ ] 2 loose entries today: no alert; 3: `loose_stool`. Entries from yesterday do not count.
-- [ ] Blood 6 days ago: `blood`; 7 days ago: no alert.
-- [ ] Editing or deleting the triggering entry removes the alert.
-- [ ] All three alerts can be returned together.
+- [x] Latest stool 3 days ago: no `no_stool`; 4 days ago: `no_stool`.
+- [x] Empty database: no alerts.
+- [x] 2 loose entries today: no alert; 3: `loose_stool`. Entries from yesterday do not count.
+- [x] Blood 6 days ago: `blood`; 7 days ago: no alert.
+- [x] Editing or deleting the triggering entry removes the alert.
+- [x] All three alerts can be returned together. (Checked in the domain unit test only: through the API a stool entry today makes `no_stool` impossible while `loose_stool` applies.)

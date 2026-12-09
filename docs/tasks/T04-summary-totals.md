@@ -22,9 +22,9 @@ Phase 1. Depends on: T02. Design: sections 5 (Summary), 6 (Summary).
 
 ## Acceptance criteria
 
-- [ ] Counts are correct for a month with both kinds.
-- [ ] An empty month returns zeros.
-- [ ] On the 1st of the current month the divisor is 1.
-- [ ] February uses 29 days in 2028 and 28 days in 2026.
-- [ ] Entries around midnight at month boundaries are counted in the correct +07:00 month.
-- [ ] Invalid or future `month` returns 400.
+- [x] Counts are correct for a month with both kinds.
+- [x] An empty month returns zeros.
+- [x] On the 1st of the current month the divisor is 1.
+- [x] February uses 29 days in 2028 and 28 days in 2026.
+- [x] Entries around midnight at month boundaries are counted in the correct +07:00 month.
+- [x] Invalid or future `month` returns 400.
