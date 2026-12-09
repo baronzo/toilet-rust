@@ -12,6 +12,8 @@ pub enum AppError {
     #[error("{0}")]
     NotFound(String),
     #[error("{0}")]
+    MethodNotAllowed(String),
+    #[error("{0}")]
     UnsupportedMediaType(String),
     #[error("{0}")]
     ValidationFailed(String),
@@ -25,6 +27,7 @@ impl AppError {
         match self {
             AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
             AppError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
+            AppError::MethodNotAllowed(_) => (StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed"),
             AppError::UnsupportedMediaType(_) => {
                 (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type")
             }
@@ -75,6 +78,11 @@ mod tests {
         let cases = [
             (AppError::BadRequest("m".into()), 400, "bad_request"),
             (AppError::NotFound("m".into()), 404, "not_found"),
+            (
+                AppError::MethodNotAllowed("m".into()),
+                405,
+                "method_not_allowed",
+            ),
             (
                 AppError::UnsupportedMediaType("m".into()),
                 415,

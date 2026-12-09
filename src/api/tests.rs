@@ -168,6 +168,8 @@ async fn invalid_month_is_a_bad_request() {
     for uri in [
         "/api/v1/entries?month=2026-13",
         "/api/v1/entries?month=abc",
+        "/api/v1/entries?month=2027-01",
+        "/api/v1/summary?month=2027-01",
         "/api/v1/summary?month=2026-13",
         "/api/v1/summary?month=abc",
     ] {
@@ -239,11 +241,29 @@ async fn malformed_json_is_400_and_wrong_content_type_is_415() {
 }
 
 #[tokio::test]
+async fn unsupported_method_returns_a_json_405() {
+    let app = app();
+    for (method, uri) in [
+        ("PATCH", "/api/v1/entries/1"),
+        ("DELETE", "/api/v1/entries"),
+        ("POST", "/api/v1/summary"),
+    ] {
+        let (status, body) = send(&app, method, uri, None, None).await;
+        assert_eq!(status, 405, "{method} {uri}");
+        assert_eq!(body["error"]["code"], "method_not_allowed");
+    }
+}
+
+#[tokio::test]
 async fn invalid_content_returns_422() {
     let app = app();
     let cases = [
         json!({}),
         json!({"kind": "other"}),
+        json!({"kind": null}),
+        json!({"kind": 1}),
+        json!({"kind": "Stool"}),
+        json!({"kind": ""}),
         json!({"kind": "stool", "symptoms": ["itch"]}),
         json!({"kind": "stool", "occurred_at": "yesterday"}),
         json!({"kind": "stool", "bristol": 8}),

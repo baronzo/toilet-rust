@@ -64,7 +64,7 @@
 | LS-07 | E | P1 | Year boundary | `2025-12-31T23:59:59+07:00`, `2026-01-01T00:00:00+07:00` | Each only in its own month |
 | LS-08 | E | P2 | Leap day | `2028-02-29T23:59:59+07:00`, now in 2028-03 | In `2028-02`, not `2028-03` |
 | LS-09 | E | P1 | Invalid month | `2026-13`, `2026-00`, `2026-1`, `26-12`, `2026-12-01`, `abc`, empty | 400 for each |
-| LS-10 | E | P3 | Future month | `month=2027-01` | 200, empty list (Q8) |
+| LS-10 | E | P3 | Future month | `month=2027-01` | 400, same as summary (Q8) |
 | LS-11 | E | P3 | Same `occurred_at` | Two entries with identical time | Both listed; order stable between calls (Q9) |
 | LS-12 | E | P3 | Large month | 2,000 entries in one month | All returned; no error (Q10) |
 
@@ -100,7 +100,7 @@
 | SM-06 | E | P1 | Days in past month | `2026-04` (30), `2026-01` (31), `2026-02` (28), `2028-02` (29, now in 2028-03) | Divisor matches each length |
 | SM-07 | E | P2 | Non-terminating average | 10 entries, Now `2026-12-03` | about 3.333; rounding per Q13 |
 | SM-08 | E | P1 | Month boundaries | Data from LS-05 and LS-07 | Counts match the list endpoint for each month |
-| SM-09 | E | P1 | Future month | `month=2027-01` | 200 with zeros; no 500, `NaN`, or `null` from divide by zero (Q8) |
+| SM-09 | E | P1 | Future month | `month=2027-01` | 400 (Q8) |
 | SM-10 | C | P1 | Invalid month | Same values as LS-09 | 400 |
 
 ## 5. Daily counts (phase 2)

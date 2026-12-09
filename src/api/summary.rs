@@ -18,11 +18,6 @@ pub async fn summary(
 ) -> Result<Json<Summary>, AppError> {
     let now = state.now();
     let month = Month::resolve(query.month.as_deref(), now)?;
-    if month > Month::containing(now) {
-        return Err(AppError::BadRequest(
-            "month must not be in the future".to_string(),
-        ));
-    }
     let (from, to) = month.bounds();
     let (previous_first, previous_last) = summary::previous_period_dates(month, now);
     let previous_from = start_of_day(previous_first);

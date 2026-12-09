@@ -74,7 +74,26 @@ async fn main() -> ExitCode {
         config.database_path.display()
     );
 
-    if let Err(error) = axum::serve(listener, api::router(api::AppState::new(repository))).await {
+    let mut state = api::AppState::new(repository);
+    if let Some(raw) = std::env::var("NOW_OVERRIDE")
+        .ok()
+        .filter(|value| !value.is_empty())
+    {
+        // Test-only: freezes "now" so date rules can be tested through the real binary.
+        match chrono::DateTime::parse_from_rfc3339(&raw) {
+            Ok(fixed) => {
+                let fixed = fixed.with_timezone(&chrono::Utc);
+                state.clock = std::sync::Arc::new(move || fixed);
+                eprintln!("warning: NOW_OVERRIDE is set, clock frozen at {raw}");
+            }
+            Err(error) => {
+                eprintln!("error: NOW_OVERRIDE '{raw}' is not RFC 3339: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if let Err(error) = axum::serve(listener, api::router(state)).await {
         eprintln!("error: server stopped: {error}");
         return ExitCode::FAILURE;
     }

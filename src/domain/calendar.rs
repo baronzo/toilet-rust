@@ -58,11 +58,19 @@ impl Month {
     }
 
     /// The requested month, or the current one when `raw` is `None`.
+    /// A month after the current one is rejected.
     pub fn resolve(raw: Option<&str>, now: DateTime<Utc>) -> Result<Self, AppError> {
-        match raw {
-            Some(text) => Self::parse(text),
-            None => Ok(Self::containing(now)),
+        let current = Self::containing(now);
+        let month = match raw {
+            Some(text) => Self::parse(text)?,
+            None => current,
+        };
+        if month > current {
+            return Err(AppError::BadRequest(
+                "month must not be in the future".to_string(),
+            ));
         }
+        Ok(month)
     }
 
     pub fn label(self) -> String {
