@@ -541,3 +541,98 @@ async fn health_needs_no_key() {
     let (status, body) = get(&app_with_key(), "/health").await;
     assert_eq!((status, body), (200, json!({"status": "ok"})));
 }
+
+// ---- CORS ----
+
+fn app_with_cors() -> Router {
+    let mut state = AppState::new(Repository::open_in_memory().unwrap());
+    state.api_key = Some(Arc::from("secret-key"));
+    state.allowed_origins =
+        super::parse_allowed_origins("https://app.example.com, http://localhost:5173/").unwrap();
+    router(state)
+}
+
+async fn headers_for(app: &Router, request: Request<Body>) -> (u16, axum::http::HeaderMap) {
+    let response = app.clone().oneshot(request).await.unwrap();
+    (response.status().as_u16(), response.headers().clone())
+}
+
+#[tokio::test]
+async fn preflight_from_an_allowed_origin_succeeds_without_an_api_key() {
+    let request = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v1/entries")
+        .header("origin", "http://localhost:5173")
+        .header("access-control-request-method", "POST")
+        .header(
+            "access-control-request-headers",
+            "authorization,content-type",
+        )
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers) = headers_for(&app_with_cors(), request).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        headers["access-control-allow-origin"],
+        "http://localhost:5173"
+    );
+    let allowed = headers["access-control-allow-headers"]
+        .to_str()
+        .unwrap()
+        .to_lowercase();
+    assert!(allowed.contains("authorization") && allowed.contains("content-type"));
+    assert!(headers["access-control-allow-methods"]
+        .to_str()
+        .unwrap()
+        .contains("DELETE"));
+}
+
+#[tokio::test]
+async fn error_responses_carry_cors_headers_for_allowed_origins_only() {
+    let app = app_with_cors();
+    let call = |origin: &'static str| {
+        Request::builder()
+            .uri("/api/v1/entries")
+            .header("origin", origin)
+            .body(Body::empty())
+            .unwrap()
+    };
+    let (status, headers) = headers_for(&app, call("https://app.example.com")).await;
+    assert_eq!(status, 401);
+    assert_eq!(
+        headers["access-control-allow-origin"],
+        "https://app.example.com"
+    );
+
+    let (status, headers) = headers_for(&app, call("https://evil.example.com")).await;
+    assert_eq!(status, 401);
+    assert!(!headers.contains_key("access-control-allow-origin"));
+}
+
+#[tokio::test]
+async fn cors_is_off_by_default() {
+    let request = Request::builder()
+        .uri("/health")
+        .header("origin", "https://app.example.com")
+        .body(Body::empty())
+        .unwrap();
+    let (_, headers) = headers_for(&app(), request).await;
+    assert!(!headers.contains_key("access-control-allow-origin"));
+}
+
+#[test]
+fn origin_list_parsing() {
+    let parsed =
+        super::parse_allowed_origins(" https://a.example.com/ ,http://localhost:3000,").unwrap();
+    assert_eq!(parsed, ["https://a.example.com", "http://localhost:3000"]);
+    assert!(super::parse_allowed_origins("").unwrap().is_empty());
+    for bad in [
+        "*",
+        "app.example.com",
+        "https://a.example.com/path",
+        "https://*.example.com",
+        "https://",
+    ] {
+        assert!(super::parse_allowed_origins(bad).is_err(), "{bad}");
+    }
+}

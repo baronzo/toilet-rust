@@ -19,6 +19,8 @@ struct Config {
     database_ca_cert: Option<PathBuf>,
     /// Shared secret for `/api/v1`. When unset, the API is open (local development only).
     api_key: Option<String>,
+    /// Comma-separated browser origins allowed by CORS. Unset means CORS is off.
+    cors_allowed_origins: String,
 }
 
 impl Config {
@@ -37,6 +39,7 @@ impl Config {
                 (_, Some(port)) if !port.is_empty() => format!("0.0.0.0:{port}"),
                 _ => DEFAULT_BIND_ADDR.to_string(),
             },
+            cors_allowed_origins: read("CORS_ALLOWED_ORIGINS", ""),
             api_key: Some(read("API_KEY", "")).filter(|value| !value.is_empty()),
             database_path: PathBuf::from(read("DATABASE_PATH", DEFAULT_DATABASE_PATH)),
             database_url: Some(read("DATABASE_URL", "")).filter(|value| !value.is_empty()),
@@ -116,6 +119,13 @@ async fn main() -> ExitCode {
     );
 
     let mut state = api::AppState::new(repository);
+    match api::parse_allowed_origins(&config.cors_allowed_origins) {
+        Ok(origins) => state.allowed_origins = origins,
+        Err(message) => {
+            eprintln!("error: CORS_ALLOWED_ORIGINS: {message}");
+            return ExitCode::FAILURE;
+        }
+    }
     match &config.api_key {
         Some(key) => state.api_key = Some(std::sync::Arc::from(key.as_str())),
         None => {

@@ -175,7 +175,7 @@ Codes: `no_stool`, `loose_stool`, `blood`. The client may translate by code.
 
 - Listens on `0.0.0.0:3000` by default; `BIND_ADDR` and `DATABASE_PATH` override the defaults.
 - No authentication. Do not expose the port to the internet.
-- CORS is not enabled, so pages from other origins cannot read the API or send JSON writes to it. A browser client on another origin would need its origin allowed.
+- CORS is off by default. `CORS_ALLOWED_ORIGINS` (comma-separated exact origins) enables it for those origins only.
 - Windows Firewall must allow the port on private networks for other devices to connect.
 - Backup: stop the app and copy the database file.
 - Migrations run automatically at startup.

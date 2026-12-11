@@ -17,6 +17,8 @@ cargo run
 | `BIND_ADDR` | `0.0.0.0:3000` | Address and port to listen on |
 | `DATABASE_URL` | unset | PostgreSQL connection string (Supabase). When set, SQLite is not used |
 | `DATABASE_CA_CERT` | unset | Optional PEM file with the CA that signed the database certificate |
+| `API_KEY` | unset | Bearer key required on `/api/v1` (see Authentication) |
+| `CORS_ALLOWED_ORIGINS` | unset | Comma-separated browser origins allowed to call the API, e.g. `https://app.example.com,http://localhost:5173`. Unset keeps CORS off |
 | `DATABASE_PATH` | `toilet-tracker.db` | SQLite file, used only when `DATABASE_URL` is unset; created if missing |
 
 If the port is in use or the database path is not writable, the app prints an error and exits.
@@ -54,3 +56,9 @@ curl -H "Authorization: Bearer <key>" https://<service>.onrender.com/api/v1/entr
 4. The CA certificate in [certs/supabase-ca.crt](certs/supabase-ca.crt) is public and already referenced by the image through `DATABASE_CA_CERT`.
 
 The free plan sleeps the service after inactivity, so the first request after a pause takes about a minute. Data is not affected because it lives in Supabase.
+
+## CORS (browser frontends)
+
+Set `CORS_ALLOWED_ORIGINS` to the exact origins of your frontend (`scheme://host[:port]`, no path, no `*`). Preflight requests are answered before the API key check, and error responses such as 401 also carry the CORS headers so the page can read them. Allowed methods: GET, POST, PUT, DELETE; allowed headers: `Authorization`, `Content-Type`. An invalid value stops the app at start-up.
+
+CORS does not hide the API key: a key shipped inside public JavaScript can be read by anyone. Use it from a private app, or keep the key on a server that proxies requests.

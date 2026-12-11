@@ -8,13 +8,14 @@ use std::sync::Arc;
 use axum::async_trait;
 use axum::body::Bytes;
 use axum::extract::{FromRequest, Request, State};
-use axum::http::header;
+use axum::http::{header, HeaderValue, Method};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
+use tower_http::cors::CorsLayer;
 
 use crate::error::AppError;
 use crate::repository::Repository;
@@ -28,6 +29,8 @@ pub struct AppState {
     pub clock: Clock,
     /// When set, every `/api/v1` request must send `Authorization: Bearer <key>`.
     pub api_key: Option<Arc<str>>,
+    /// Browser origins allowed to call the API (CORS). Empty means CORS is off.
+    pub allowed_origins: Vec<HeaderValue>,
 }
 
 impl AppState {
@@ -36,6 +39,7 @@ impl AppState {
             repository,
             clock: Arc::new(Utc::now),
             api_key: None,
+            allowed_origins: Vec::new(),
         }
     }
 
@@ -44,7 +48,32 @@ impl AppState {
     }
 }
 
+/// Parses a comma-separated list such as `https://app.example.com,http://localhost:5173`.
+/// Each entry must be an exact origin (scheme, host, optional port): no path, no `*`.
+pub fn parse_allowed_origins(raw: &str) -> Result<Vec<HeaderValue>, String> {
+    let mut origins = Vec::new();
+    for item in raw
+        .split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+    {
+        let origin = item.trim_end_matches('/');
+        let has_scheme = origin.starts_with("http://") || origin.starts_with("https://");
+        let host = origin.split_once("://").map_or("", |(_, rest)| rest);
+        if !has_scheme || host.is_empty() || host.contains(['/', '*', '?', '#']) {
+            return Err(format!(
+                "'{item}' is not a valid origin; use exactly scheme://host[:port], no '*'"
+            ));
+        }
+        origins.push(
+            HeaderValue::from_str(origin).map_err(|_| format!("'{item}' is not a valid origin"))?,
+        );
+    }
+    Ok(origins)
+}
+
 pub fn router(state: AppState) -> Router {
+    let allowed_origins = state.allowed_origins.clone();
     let api = Router::new()
         .route("/entries", get(entries::list).post(entries::create))
         .route(
@@ -61,11 +90,24 @@ pub fn router(state: AppState) -> Router {
             require_api_key,
         ))
         .with_state(state);
-    Router::new()
+    let router = Router::new()
         .route("/health", get(health))
         .nest("/api/v1", api)
         .fallback(not_found)
-        .method_not_allowed_fallback(method_not_allowed)
+        .method_not_allowed_fallback(method_not_allowed);
+    if allowed_origins.is_empty() {
+        return router;
+    }
+    // Outermost layer: it answers preflight requests (which carry no API key) before
+    // authentication runs, and adds the headers to error responses such as 401 so the
+    // browser lets the page read them.
+    router.layer(
+        CorsLayer::new()
+            .allow_origin(allowed_origins)
+            .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
+            .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+            .max_age(std::time::Duration::from_secs(3600)),
+    )
 }
 
 /// Liveness check for hosting platforms. Needs no key and does not touch the database.
