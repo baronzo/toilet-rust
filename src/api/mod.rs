@@ -7,8 +7,10 @@ use std::sync::Arc;
 
 use axum::async_trait;
 use axum::body::Bytes;
-use axum::extract::{FromRequest, Request};
+use axum::extract::{FromRequest, Request, State};
 use axum::http::header;
+use axum::middleware::{self, Next};
+use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use chrono::{DateTime, Utc};
@@ -24,6 +26,8 @@ pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
 pub struct AppState {
     pub repository: Repository,
     pub clock: Clock,
+    /// When set, every `/api/v1` request must send `Authorization: Bearer <key>`.
+    pub api_key: Option<Arc<str>>,
 }
 
 impl AppState {
@@ -31,6 +35,7 @@ impl AppState {
         AppState {
             repository,
             clock: Arc::new(Utc::now),
+            api_key: None,
         }
     }
 
@@ -51,11 +56,53 @@ pub fn router(state: AppState) -> Router {
         .route("/summary", get(summary::summary))
         .route("/alerts", get(summary::alerts))
         .method_not_allowed_fallback(method_not_allowed)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            require_api_key,
+        ))
         .with_state(state);
     Router::new()
+        .route("/health", get(health))
         .nest("/api/v1", api)
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
+}
+
+/// Liveness check for hosting platforms. Needs no key and does not touch the database.
+async fn health() -> axum::Json<serde_json::Value> {
+    axum::Json(serde_json::json!({ "status": "ok" }))
+}
+
+async fn require_api_key(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
+    if let Some(expected) = &state.api_key {
+        let provided = request
+            .headers()
+            .get(header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "));
+        let accepted =
+            provided.is_some_and(|key| constant_time_equal(key.as_bytes(), expected.as_bytes()));
+        if !accepted {
+            return Err(AppError::Unauthorized(
+                "missing or invalid API key".to_string(),
+            ));
+        }
+    }
+    Ok(next.run(request).await)
+}
+
+/// Compares without stopping at the first difference, so timing does not reveal the key.
+fn constant_time_equal(left: &[u8], right: &[u8]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .fold(0u8, |difference, (a, b)| difference | (a ^ b))
+            == 0
 }
 
 async fn not_found() -> AppError {

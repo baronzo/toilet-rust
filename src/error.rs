@@ -10,6 +10,8 @@ pub enum AppError {
     #[error("{0}")]
     BadRequest(String),
     #[error("{0}")]
+    Unauthorized(String),
+    #[error("{0}")]
     NotFound(String),
     #[error("{0}")]
     MethodNotAllowed(String),
@@ -26,6 +28,7 @@ impl AppError {
     fn status_and_code(&self) -> (StatusCode, &'static str) {
         match self {
             AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, "bad_request"),
+            AppError::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "unauthorized"),
             AppError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
             AppError::MethodNotAllowed(_) => (StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed"),
             AppError::UnsupportedMediaType(_) => {
@@ -42,6 +45,20 @@ impl AppError {
 impl From<rusqlite::Error> for AppError {
     fn from(error: rusqlite::Error) -> Self {
         AppError::Internal(error.to_string())
+    }
+}
+
+impl From<postgres::Error> for AppError {
+    /// The top-level message is often generic ("error performing TLS handshake"), so the
+    /// whole cause chain is included. It is logged, never returned to API clients.
+    fn from(error: postgres::Error) -> Self {
+        let mut message = error.to_string();
+        let mut source = std::error::Error::source(&error);
+        while let Some(cause) = source {
+            message.push_str(&format!(": {cause}"));
+            source = cause.source();
+        }
+        AppError::Internal(message)
     }
 }
 
@@ -77,6 +94,7 @@ mod tests {
     async fn each_variant_maps_to_status_and_code() {
         let cases = [
             (AppError::BadRequest("m".into()), 400, "bad_request"),
+            (AppError::Unauthorized("m".into()), 401, "unauthorized"),
             (AppError::NotFound("m".into()), 404, "not_found"),
             (
                 AppError::MethodNotAllowed("m".into()),

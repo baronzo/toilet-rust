@@ -8,7 +8,7 @@ Entries can be validated and stored.
 
 ## Scope
 
-- `migrations/001_create_entries.sql`: table, `CHECK` constraints, and index from design section 4. Runs automatically at start-up and is safe to run again.
+- `migrations/sqlite/001_create_entries.sql`: table, `CHECK` constraints, and index from design section 4. Runs automatically at start-up and is safe to run again.
 - `domain/entry.rs`: `Entry`, `EntryKind` (`stool`, `urine`), symptoms, validation. No HTTP or SQL code; "now" is a parameter.
 - `repository.rs`: insert, find by id, list by UTC time range, update, delete. All SQL uses bound parameters.
 

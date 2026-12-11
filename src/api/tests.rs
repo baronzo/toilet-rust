@@ -487,3 +487,57 @@ async fn blood_alert_disappears_when_the_entry_is_edited_or_deleted() {
     send(&app, "DELETE", &format!("/api/v1/entries/{id}"), None, None).await;
     assert_eq!(get(&app, "/api/v1/alerts").await.1, json!({"alerts": []}));
 }
+
+// ---- authentication and health ----
+
+fn app_with_key() -> Router {
+    let mut state = AppState::new(Repository::open_in_memory().unwrap());
+    state.api_key = Some(Arc::from("secret-key"));
+    router(state)
+}
+
+async fn get_with_authorization(app: &Router, uri: &str, value: Option<&str>) -> u16 {
+    let mut builder = Request::builder().uri(uri);
+    if let Some(value) = value {
+        builder = builder.header("authorization", value);
+    }
+    let response = app
+        .clone()
+        .oneshot(builder.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    response.status().as_u16()
+}
+
+#[tokio::test]
+async fn api_key_is_required_when_configured() {
+    let app = app_with_key();
+    let uri = "/api/v1/entries";
+    assert_eq!(get_with_authorization(&app, uri, None).await, 401);
+    assert_eq!(
+        get_with_authorization(&app, uri, Some("Bearer wrong")).await,
+        401
+    );
+    assert_eq!(
+        get_with_authorization(&app, uri, Some("secret-key")).await,
+        401
+    );
+    assert_eq!(
+        get_with_authorization(&app, uri, Some("Bearer secret-ke")).await,
+        401
+    );
+    assert_eq!(
+        get_with_authorization(&app, uri, Some("Bearer secret-key")).await,
+        200
+    );
+
+    let (status, body) = get(&app, "/api/v1/alerts").await;
+    assert_eq!(status, 401);
+    assert_eq!(body["error"]["code"], "unauthorized");
+}
+
+#[tokio::test]
+async fn health_needs_no_key() {
+    let (status, body) = get(&app_with_key(), "/health").await;
+    assert_eq!((status, body), (200, json!({"status": "ok"})));
+}

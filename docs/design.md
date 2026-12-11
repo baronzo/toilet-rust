@@ -12,19 +12,19 @@ belong to a client outside this project; the API provides the data they need.
 
 ## 2. Architecture
 
-One Rust binary serving JSON, with a local SQLite file. No external services.
+One Rust binary serving JSON. Data is stored in PostgreSQL (Supabase) when `DATABASE_URL` is set, otherwise in a local SQLite file.
 
 ```
 API client --HTTP/JSON--> Axum --> domain rules
                             |
-                            +--> repository --> SQLite file
+                            +--> repository --> PostgreSQL (Supabase) or SQLite file
 ```
 
 | Concern | Choice | Reason |
 |---|---|---|
 | HTTP | axum + tokio | Per requirements |
 | Serialization | serde, serde_json | Standard for JSON |
-| Database | rusqlite with `bundled` feature | No SQLite install needed; enough for one user |
+| Database | `postgres` (blocking client, native-tls) for Supabase; rusqlite with `bundled` for local use and tests | Hosted data survives redeploys; SQLite needs no install |
 | Date and time | chrono with a fixed +07:00 offset | Thailand has no daylight saving |
 | Errors | thiserror, one `AppError` mapped to HTTP responses | Explicit error handling |
 
@@ -34,7 +34,8 @@ Database calls are blocking, so they run in `tokio::task::spawn_blocking`.
 
 ```
 Cargo.toml
-migrations/001_create_entries.sql
+migrations/sqlite/001_create_entries.sql
+migrations/postgres/001_create_entries.sql   # also enables row level security
 src/
   main.rs            # config, startup
   error.rs           # AppError
@@ -182,7 +183,7 @@ Codes: `no_stool`, `loose_stool`, `blood`. The client may translate by code.
 ## 8. Testing
 
 - Unit tests for `domain/`: validation, month boundaries around midnight, leap years, average, comparison, each alert threshold.
-- Repository tests with in-memory SQLite.
+- Repository tests with in-memory SQLite. The same contract test runs against PostgreSQL when `TEST_DATABASE_URL` is set.
 - API tests for each endpoint and error case.
 - `cargo test`, `cargo clippy -- -D warnings`, `cargo fmt --check`.
 

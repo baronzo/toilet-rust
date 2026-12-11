@@ -1,4 +1,4 @@
-//! All SQL lives here. Every query uses bound parameters.
+//! SQLite store: local development and tests. Every query uses bound parameters.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -7,21 +7,22 @@ use chrono::{DateTime, Utc};
 use rusqlite::types::Type;
 use rusqlite::{params, Connection, Row};
 
+use super::EntryStore;
 use crate::domain::entry::{Entry, EntryData, EntryKind, Symptom};
 use crate::error::AppError;
 
-const MIGRATION: &str = include_str!("../migrations/001_create_entries.sql");
+const MIGRATION: &str = include_str!("../../migrations/sqlite/001_create_entries.sql");
 
 const COLUMNS: &str = "id, occurred_at, kind, bristol, is_normal, has_pain, has_straining, \
                        has_blood, note, created_at, updated_at";
 
 /// Cheap to clone. Calls block, so async code must run them in `spawn_blocking`.
 #[derive(Clone)]
-pub struct Repository {
+pub struct SqliteStore {
     connection: Arc<Mutex<Connection>>,
 }
 
-impl Repository {
+impl SqliteStore {
     /// Opens (creating if needed) the database and applies the migration.
     pub fn open(path: &Path) -> Result<Self, AppError> {
         Self::from_connection(Connection::open(path)?)
@@ -34,7 +35,7 @@ impl Repository {
 
     fn from_connection(connection: Connection) -> Result<Self, AppError> {
         connection.execute_batch(MIGRATION)?;
-        Ok(Repository {
+        Ok(SqliteStore {
             connection: Arc::new(Mutex::new(connection)),
         })
     }
@@ -44,8 +45,10 @@ impl Repository {
             .lock()
             .map_err(|_| AppError::Internal("database lock poisoned".to_string()))
     }
+}
 
-    pub fn insert(&self, data: &EntryData, now: DateTime<Utc>) -> Result<Entry, AppError> {
+impl EntryStore for SqliteStore {
+    fn insert(&self, data: &EntryData, now: DateTime<Utc>) -> Result<Entry, AppError> {
         let connection = self.lock()?;
         connection.execute(
             "INSERT INTO entries (occurred_at, kind, bristol, is_normal, has_pain, \
@@ -68,17 +71,13 @@ impl Repository {
             .ok_or_else(|| AppError::Internal("inserted entry not found".to_string()))
     }
 
-    pub fn find(&self, id: i64) -> Result<Option<Entry>, AppError> {
+    fn find(&self, id: i64) -> Result<Option<Entry>, AppError> {
         let connection = self.lock()?;
         find_with(&connection, id)
     }
 
     /// Entries with `from <= occurred_at < to`, newest first (ties: highest id first).
-    pub fn list_between(
-        &self,
-        from: DateTime<Utc>,
-        to: DateTime<Utc>,
-    ) -> Result<Vec<Entry>, AppError> {
+    fn list_between(&self, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Vec<Entry>, AppError> {
         let connection = self.lock()?;
         let mut statement = connection.prepare(&format!(
             "SELECT {COLUMNS} FROM entries WHERE occurred_at >= ?1 AND occurred_at < ?2 \
@@ -90,7 +89,7 @@ impl Repository {
     }
 
     /// Time of the newest stool entry in any month, or `None` if there is none.
-    pub fn latest_stool_at(&self) -> Result<Option<DateTime<Utc>>, AppError> {
+    fn latest_stool_at(&self) -> Result<Option<DateTime<Utc>>, AppError> {
         let connection = self.lock()?;
         let seconds: Option<i64> = connection.query_row(
             "SELECT MAX(occurred_at) FROM entries WHERE kind = 'stool'",
@@ -106,7 +105,7 @@ impl Repository {
     }
 
     /// Replaces every writable field. Returns `None` if the id does not exist.
-    pub fn update(
+    fn update(
         &self,
         id: i64,
         data: &EntryData,
@@ -137,7 +136,7 @@ impl Repository {
     }
 
     /// Returns `false` if the id does not exist.
-    pub fn delete(&self, id: i64) -> Result<bool, AppError> {
+    fn delete(&self, id: i64) -> Result<bool, AppError> {
         let changed = self
             .lock()?
             .execute("DELETE FROM entries WHERE id = ?1", params![id])?;
@@ -211,7 +210,7 @@ mod tests {
 
     #[test]
     fn round_trip_preserves_every_field() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         let inserted = repository.insert(&sample(at(1)), at(2)).unwrap();
         let found = repository.find(inserted.id).unwrap().unwrap();
         assert_eq!(found, inserted);
@@ -222,7 +221,7 @@ mod tests {
 
     #[test]
     fn urine_entry_without_optional_fields_round_trips() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         let data = EntryData {
             occurred_at: at(1),
             kind: EntryKind::Urine,
@@ -236,13 +235,13 @@ mod tests {
 
     #[test]
     fn find_unknown_id_returns_none() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         assert_eq!(repository.find(99).unwrap(), None);
     }
 
     #[test]
     fn list_between_is_half_open_and_newest_first() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         let before = repository.insert(&sample(at(0)), at(5)).unwrap();
         let first = repository.insert(&sample(at(1)), at(5)).unwrap();
         let tie_low = repository.insert(&sample(at(2)), at(5)).unwrap();
@@ -257,7 +256,7 @@ mod tests {
 
     #[test]
     fn update_replaces_all_fields_and_keeps_created_at() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         let inserted = repository.insert(&sample(at(1)), at(2)).unwrap();
         let replacement = EntryData {
             occurred_at: at(3),
@@ -277,14 +276,14 @@ mod tests {
 
     #[test]
     fn update_and_delete_unknown_id() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         assert_eq!(repository.update(99, &sample(at(1)), at(2)).unwrap(), None);
         assert!(!repository.delete(99).unwrap());
     }
 
     #[test]
     fn latest_stool_ignores_urine_and_month() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         assert_eq!(repository.latest_stool_at().unwrap(), None);
         repository.insert(&sample(at(1)), at(5)).unwrap();
         repository.insert(&sample(at(3)), at(5)).unwrap();
@@ -301,13 +300,13 @@ mod tests {
 
     #[test]
     fn delete_removes_the_entry() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         let inserted = repository.insert(&sample(at(1)), at(2)).unwrap();
         assert!(repository.delete(inserted.id).unwrap());
         assert_eq!(repository.find(inserted.id).unwrap(), None);
     }
 
-    fn raw_insert(repository: &Repository, kind: &str, bristol: Option<i64>) -> bool {
+    fn raw_insert(repository: &SqliteStore, kind: &str, bristol: Option<i64>) -> bool {
         repository
             .lock()
             .unwrap()
@@ -321,7 +320,7 @@ mod tests {
 
     #[test]
     fn database_rejects_invalid_kind_and_bristol() {
-        let repository = Repository::open_in_memory().unwrap();
+        let repository = SqliteStore::open_in_memory().unwrap();
         assert!(!raw_insert(&repository, "other", None));
         assert!(!raw_insert(&repository, "stool", Some(0)));
         assert!(!raw_insert(&repository, "stool", Some(8)));
@@ -339,11 +338,11 @@ mod tests {
         ));
         let _ = std::fs::remove_file(&path);
 
-        let first = Repository::open(&path).unwrap();
+        let first = SqliteStore::open(&path).unwrap();
         let inserted = first.insert(&sample(at(1)), at(2)).unwrap();
         drop(first);
 
-        let second = Repository::open(&path).unwrap();
+        let second = SqliteStore::open(&path).unwrap();
         assert_eq!(second.find(inserted.id).unwrap(), Some(inserted));
         drop(second);
         let _ = std::fs::remove_file(&path);

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: toilet-tracker
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      # Session pooler string (port 5432) from the Supabase Connect dialog. Set in the dashboard.
+      - key: DATABASE_URL
+        sync: false
+      # Render generates a random key; read it from the service's Environment tab.
+      - key: API_KEY
+        generateValue: true
